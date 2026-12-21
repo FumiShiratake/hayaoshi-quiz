@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>朝会 早押しクイズ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<script>
+/* ============================================================
+   ここに Firebase の設定を貼り付けてください（初回だけ）
+   Firebase コンソール → プロジェクトの設定 → マイアプリ →
+   「SDK の設定と構成」→「構成」に表示される内容です。
+   databaseURL が入っていることを確認してください。
+   ============================================================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyBspvbMBPMsEmw3HuwOb1XkcDV9nhFeXMI",
+  authDomain: "quiz-app-aae9e.firebaseapp.com",
+  databaseURL: "https://quiz-app-aae9e-default-rtdb.firebaseio.com",
+  projectId: "quiz-app-aae9e",
+  storageBucket: "quiz-app-aae9e.firebasestorage.app",
+  messagingSenderId: "876609550750",
+  appId: "1:876609550750:web:bded60f551552769077e8f"
+};
+</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff6e8,#17110c);--card:light-dark(#ffffff,#241b14);--ink:light-dark(#241a12,#fbefe0);--mute:light-dark(#7a6a5c,#b8a693);--red:#e8402a;--redd:#a92413;--teal:light-dark(#0d7c86,#3fb7c1);--yel:#ffd23f;--line:light-dark(#ecdcc6,#3a2d22)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip}
+h1,h2{margin:0;line-height:1.1;font-weight:800}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 18px;font-weight:800}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+code{background:var(--line);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{background:var(--red);color:#fff}
+header .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:12px}
+header h1{font-size:clamp(22px,4vw,32px)}
+#me{font-size:14px}
+#conn{margin-left:auto;font-size:14px;background:rgba(0,0,0,.2);padding:4px 12px;border-radius:99px}
+#conn::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#bbb;margin-right:6px}
+#conn.on::before{background:#7dff9a}
+
+.center{min-height:70vh;display:grid;place-items:center;padding:24px 16px}
+.box{background:var(--card);border:2px solid var(--line);border-radius:24px;padding:28px;width:min(480px,100%);display:grid;gap:16px}
+.box h2{font-size:28px}
+.box p{margin:0;color:var(--mute)}
+label{font-weight:800;font-size:14px}
+input[type=text],textarea{width:100%;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg)}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.roles button{background:var(--bg);border:2px solid var(--line);padding:14px}
+.roles button[aria-pressed=true]{border-color:var(--red);background:var(--red);color:#fff}
+.go{background:var(--teal);color:#fff;font-size:18px}
+.warn{color:var(--red);font-size:14px}
+.rowf{display:flex;gap:8px}.rowf input{flex:1}.rowf button{background:var(--bg);border:2px solid var(--line);flex:none}
+
+#play{display:none}
+.stage{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px}
+.panel h2{font-size:18px;margin-bottom:10px}
+#qbox{font-size:clamp(20px,3vw,26px);font-weight:800;min-height:1.5em;margin-bottom:6px;white-space:pre-wrap}
+#qmeta{color:var(--mute);font-size:14px}
+#banner{border-radius:22px;padding:22px;text-align:center;margin:16px 0;background:var(--card);border:2px solid var(--line);transition:background .2s}
+#banner .big{font-size:clamp(30px,6vw,52px);font-weight:800;line-height:1.1;word-break:break-word}
+#banner .sub{color:var(--mute);margin-top:6px}
+#banner.win{background:var(--yel);border-color:var(--yel);color:#241a12}
+#banner.win .sub{color:#5b4a2c}
+#banner.open{background:var(--teal);border-color:var(--teal);color:#fff}
+#banner.open .sub{color:#e6fbfc}
+#tbar{height:8px;border-radius:9px;background:rgba(0,0,0,.15);margin-top:12px;overflow:hidden}
+#tbar i{display:block;height:100%;width:100%;background:var(--red)}
+#banner:not(.win) #tbar{display:none}
+.pop{animation:pop .35s ease}
+@keyframes pop{0%{transform:scale(.9)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
+
+#buzzArea{display:grid;place-items:center;gap:12px;padding:10px 0 24px}
+#buzz{width:min(300px,72vw);aspect-ratio:1;border-radius:50%;font-size:clamp(34px,8vw,52px);color:#fff;background:radial-gradient(circle at 35% 30%,#ff7a62,var(--red) 55%,var(--redd));box-shadow:0 14px 0 var(--redd),0 22px 30px rgba(0,0,0,.25);transition:transform .06s,box-shadow .06s;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#buzz.down{transform:translateY(10px);box-shadow:0 4px 0 var(--redd),0 8px 14px rgba(0,0,0,.25)}
+#buzz:disabled{background:radial-gradient(circle at 35% 30%,#bbb,#8d8d8d 55%,#6b6b6b);box-shadow:0 14px 0 #555;opacity:1}
+#buzzHint{color:var(--mute);font-size:14px;text-align:center}
+
+#hostPanel{display:none;margin-bottom:20px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.ctrl button{flex:1 1 140px}
+.b-open{background:var(--teal);color:#fff;font-size:18px}
+.b-ok{background:#1f9d55;color:#fff;font-size:18px}
+.b-ng{background:var(--red);color:#fff;font-size:18px}
+.b-sub{background:var(--bg);border:2px solid var(--line)}
+#qin{font-size:16px;min-height:64px;resize:vertical}
+#share{margin-top:14px;font-size:14px;color:var(--mute)}
+
+ol,ul{list-style:none;margin:0;padding:0}
+.row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.rk{width:2em;height:2em;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--line);flex:none;font-size:14px}
+.row.first .rk{background:var(--yel);color:#241a12}
+.row.out .nm{color:var(--mute);text-decoration:line-through}
+.row.gone .nm{color:var(--mute)}
+.nm{flex:1;font-weight:800;overflow-wrap:anywhere}
+.pt{font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
+.you{font-size:12px;background:var(--teal);color:#fff;border-radius:99px;padding:1px 8px;margin-left:6px;font-weight:500}
+.adj{display:flex;gap:4px}
+.adj button{min-height:32px;min-width:32px;padding:0 8px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font-size:14px}
+.empty{color:var(--mute);padding:8px 4px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>早押しクイズ</h1><span id="me"></span><span id="conn">未接続</span></div></header>
+
+<section id="setup" class="center" style="display:none">
+  <div class="box">
+    <h2>初期設定が必要です</h2>
+    <p>このHTMLファイルの上のほうにある <code>FIREBASE_CONFIG</code> に、Firebase の設定（apiKey や databaseURL）を貼り付けてから開き直してください。</p>
+  </div>
+</section>
+
+<section id="join" class="center" style="display:none">
+  <div class="box">
+    <h2>参加する</h2>
+    <div><label for="rc">部屋コード</label>
+      <div class="rowf"><input id="rc" type="text" maxlength="12" autocomplete="off" placeholder="例：asakai"><button id="newRoom" type="button">新しく作る</button></div>
+    </div>
+    <div><label for="nm">名前</label><input id="nm" type="text" maxlength="16" autocomplete="nickname" placeholder="例：山田"></div>
+    <div class="roles" role="group" aria-label="役割">
+      <button id="rP" aria-pressed="true">回答者</button>
+      <button id="rH" aria-pressed="false">司会者</button>
+    </div>
+    <div id="hostwarn" class="warn" hidden></div>
+    <button class="go" id="go">はじめる</button>
+    <div id="err" class="warn" hidden></div>
+  </div>
+</section>
+
+<section id="play"><div class="wrap">
+  <div id="banner"><div class="big" id="bBig">司会者を待っています</div><div class="sub" id="bSub">司会者が参加すると始まります</div><div id="tbar"><i></i></div></div>
+
+  <div id="buzzArea">
+    <button id="buzz" disabled>押す！</button>
+    <div id="buzzHint">スペースキーでも押せます</div>
+  </div>
+
+  <div id="hostPanel" class="panel">
+    <h2>司会者の操作</h2>
+    <label for="qin">問題文（任意・全員の画面に表示）</label>
+    <textarea id="qin" maxlength="300" placeholder="口頭で出題するなら空欄でOK"></textarea>
+    <div class="ctrl">
+      <button class="b-open" id="hOpen">出題（ボタン解放）</button>
+      <button class="b-ok" id="hOk" disabled>正解 ＋1</button>
+      <button class="b-ng" id="hNg" disabled>不正解（次の人へ）</button>
+    </div>
+    <div class="ctrl">
+      <button class="b-sub" id="hSkip">スルー／締める</button>
+      <button class="b-sub" id="hReset">得点をリセット</button>
+      <button class="b-sub" id="hCopy">参加用リンクをコピー</button>
+    </div>
+    <div id="share"></div>
+  </div>
+
+  <div class="stage">
+    <div class="panel">
+      <div id="qbox"></div>
+      <div id="qmeta"></div>
+      <h2 style="margin-top:16px">押した順</h2>
+      <ol id="order"><li class="empty">まだ誰も押していません</li></ol>
+    </div>
+    <div class="panel">
+      <h2>得点と参加者 <span id="pc" style="color:var(--mute);font-weight:500"></span></h2>
+      <ul id="board"><li class="empty">参加者を待っています</li></ul>
+    </div>
+  </div>
+</div></section>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clip = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, n);
+const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
+const roomOk = s => /^[a-z0-9-]{2,12}$/.test(s);
+
+if (!FIREBASE_CONFIG.databaseURL || typeof firebase === 'undefined') {
+  $('setup').style.display = 'grid';
+  if (typeof firebase === 'undefined' && FIREBASE_CONFIG.databaseURL) $('setup').querySelector('p').textContent = 'Firebase の読み込みに失敗しました。ネットワーク接続を確認してください。';
+  throw 0;
+}
+firebase.initializeApp(FIREBASE_CONFIG);
+const db = firebase.database();
+const TS = firebase.database.ServerValue.TIMESTAMP;
+const INC = n => firebase.database.ServerValue.increment(n);
+
+let myId = store.get('hq-id');
+if (!myId) { myId = 'p' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); store.set('hq-id', myId); }
+
+let role = 'player', myName = '', room = '', R = null, joined = false;
+let st = null, buzzes = {}, scores = {}, plist = {};
+let buzzRef = null, lastWinKey = '', winSeenAt = 0;
+const ANSWER_SEC = 10;
+
+/* ---------- join screen ---------- */
+const params = new URLSearchParams(location.search);
+$('rc').value = (params.get('room') || store.get('hq-room') || '').toLowerCase();
+$('nm').value = store.get('hq-name') || '';
+$('join').style.display = 'grid';
+if (!$('rc').value) $('rc').focus(); else $('nm').focus();
+
+function setRole(r) {
+  role = r;
+  $('rP').setAttribute('aria-pressed', r === 'player');
+  $('rH').setAttribute('aria-pressed', r === 'host');
+  checkHost();
+}
+$('rP').onclick = () => setRole('player');
+$('rH').onclick = () => setRole('host');
+$('newRoom').onclick = () => { $('rc').value = Math.random().toString(36).slice(2, 7); setRole('host'); $('nm').focus(); };
+for (const id of ['rc', 'nm']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
+let hostCheckT;
+$('rc').addEventListener('input', () => { clearTimeout(hostCheckT); hostCheckT = setTimeout(checkHost, 400); });
+async function checkHost() {
+  const w = $('hostwarn'); w.hidden = true;
+  const code = $('rc').value.trim().toLowerCase();
+  if (role !== 'host' || !roomOk(code)) return;
+  try {
+    const s = (await db.ref(`rooms/${code}/state`).get()).val();
+    if (s && s.host && s.host !== myId) { w.textContent = `この部屋にはすでに司会者（${clip(s.hostName, 16)}）がいます。続けると司会を引き継ぎます。`; w.hidden = false; }
+  } catch (e) {}
+}
+
+$('go').onclick = async () => {
+  const err = $('err'); err.hidden = true;
+  const code = $('rc').value.trim().toLowerCase();
+  myName = clip($('nm').value.trim(), 16);
+  if (!roomOk(code)) { err.textContent = '部屋コードは半角英小文字・数字・ハイフンで2〜12文字にしてください。'; err.hidden = false; $('rc').focus(); return; }
+  if (!myName) { err.textContent = '名前を入れてください。'; err.hidden = false; $('nm').focus(); return; }
+  store.set('hq-name', myName); store.set('hq-room', code);
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {}
+  room = code; R = db.ref('rooms/' + room);
+  $('go').disabled = true;
+  try {
+    const me = R.child('players/' + myId);
+    await me.onDisconnect().remove();
+    await me.set({n: myName, r: role});
+    if (role === 'host') {
+      const cur = (await R.child('state').get()).val();
+      await R.child('state').update({host: myId, hostName: myName, round: (cur && cur.round) || 0, phase: (cur && cur.phase) || 'idle'});
+    }
+  } catch (e) {
+    $('go').disabled = false;
+    err.textContent = '接続できませんでした。Firebase の設定とデータベースのルールを確認してください。（' + (e.code || e.message || e) + '）'; err.hidden = false; return;
+  }
+  joined = true;
+  history.replaceState(null, '', '?room=' + room);
+  $('join').style.display = 'none';
+  $('play').style.display = 'block';
+  $('hostPanel').style.display = role === 'host' ? 'block' : 'none';
+  $('buzzArea').style.display = role === 'host' ? 'none' : 'grid';
+  $('me').textContent = `部屋 ${room}・${myName}（${role === 'host' ? '司会者' : '回答者'}）`;
+  $('share').textContent = '参加用リンク：' + shareUrl();
+  listen();
+};
+function shareUrl() { return location.origin + location.pathname + '?room=' + room; }
+$('hCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(shareUrl()); $('hCopy').textContent = 'コピーしました'; }
+  catch (e) { $('hCopy').textContent = '下のリンクを手でコピーしてください'; }
+  setTimeout(() => $('hCopy').textContent = '参加用リンクをコピー', 2500);
+};
+
+/* ---------- live data ---------- */
+function listen() {
+  db.ref('.info/connected').on('value', s => {
+    const on = !!s.val();
+    $('conn').className = on ? 'on' : ''; $('conn').textContent = on ? '接続中' : '再接続中…';
+    if (on && joined) { const me = R.child('players/' + myId); me.onDisconnect().remove(); me.set({n: myName, r: role}); }
+  });
+  R.child('state').on('value', s => {
+    const v = s.val() || {};
+    const prevRound = st ? st.round : -1;
+    st = {
+      round: +v.round || 0,
+      phase: ['idle', 'open', 'done'].includes(v.phase) ? v.phase : 'idle',
+      q: clip(v.q, 300), out: v.out && typeof v.out === 'object' ? v.out : {},
+      res: v.res === 'ok' ? 'ok' : '', win: v.win ? clip(v.win, 16) : '',
+      host: v.host || '', hostName: clip(v.hostName, 16)
+    };
+    if (st.round !== prevRound) watchBuzz(st.round);
+    if (role === 'host' && st.host && st.host !== myId) {
+      $('share').textContent = `司会が ${st.hostName} さんに引き継がれました。このページを開き直して回答者として参加してください。`;
+    }
+    render();
+  });
+  R.child('scores').on('value', s => { scores = s.val() || {}; render(); });
+  R.child('players').on('value', s => { plist = s.val() || {}; render(); });
+}
+function watchBuzz(round) {
+  if (buzzRef) buzzRef.off();
+  buzzes = {};
+  buzzRef = R.child('buzz/' + round);
+  buzzRef.on('value', s => { buzzes = s.val() || {}; render(); });
+}
+function order() {
+  return Object.entries(buzzes)
+    .filter(([, b]) => b && typeof b.t === 'number')
+    .map(([id, b]) => ({id, n: clip(b.n, 16), t: b.t}))
+    .sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
+}
+function queue() { const o = order(); return {all: o, live: o.filter(x => !st.out[x.id]), outs: o.filter(x => st.out[x.id])}; }
+
+/* ---------- host actions ---------- */
+const isHost = () => role === 'host' && st && st.host === myId;
+$('hOpen').onclick = async () => {
+  if (!isHost()) return;
+  const old = st.round;
+  await R.child('state').update({round: old + 1, phase: 'open', q: clip($('qin').value.trim(), 300), out: null, res: '', win: null});
+  R.child('buzz/' + old).remove();
+};
+$('hOk').onclick = () => {
+  if (!isHost()) return;
+  const w = queue().live[0]; if (!w) return;
+  beep('ok');
+  R.child('scores/' + w.id).update({n: w.n, p: INC(1)});
+  R.child('state').update({phase: 'done', res: 'ok', win: w.n});
+};
+$('hNg').onclick = () => {
+  if (!isHost()) return;
+  const w = queue().live[0]; if (!w) return;
+  beep('ng');
+  R.child('state/out/' + w.id).set(true);
+};
+$('hSkip').onclick = () => { if (isHost()) R.child('state').update({phase: 'done', res: '', win: null}); };
+let resetArm = 0;
+$('hReset').onclick = () => {
+  if (!isHost()) return;
+  if (Date.now() - resetArm > 3000) { resetArm = Date.now(); $('hReset').textContent = 'もう一度押すとリセット'; setTimeout(() => $('hReset').textContent = '得点をリセット', 3000); return; }
+  resetArm = 0; $('hReset').textContent = '得点をリセット'; $('qin').value = '';
+  R.child('scores').remove(); R.child('buzz').remove();
+  R.child('state').update({round: 0, phase: 'idle', q: '', out: null, res: '', win: null});
+};
+$('board').addEventListener('click', e => {
+  const b = e.target.closest('button[data-id]'); if (!b || !isHost()) return;
+  const id = b.dataset.id, d = +b.dataset.d;
+  const name = (plist[id] && plist[id].n) || (scores[id] && scores[id].n) || '';
+  R.child('scores/' + id).transaction(cur => ({n: clip(name, 16), p: Math.max(0, ((cur && cur.p) || 0) + d)}));
+});
+
+/* ---------- player buzz ---------- */
+let pressedRound = -1;
+function canBuzz() {
+  return role === 'player' && st && st.phase === 'open' && !buzzes[myId] && pressedRound !== st.round && !st.out[myId];
+}
+function buzz() {
+  if (!canBuzz()) return;
+  pressedRound = st.round;
+  $('buzz').classList.add('down'); setTimeout(() => $('buzz').classList.remove('down'), 120);
+  R.child(`buzz/${st.round}/${myId}`).set({n: myName, t: TS}).catch(() => { pressedRound = -1; render(); });
+  render();
+}
+$('buzz').addEventListener('pointerdown', e => { e.preventDefault(); buzz(); });
+$('buzz').addEventListener('click', e => { if (e.detail === 0) buzz(); });
+addEventListener('keydown', e => {
+  if (e.code === 'Space' && joined && role === 'player' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); buzz(); }
+});
+
+/* ---------- sound ---------- */
+let ac = null;
+function beep(kind) {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    const f = {buzz: [880, 1320], ok: [660, 990], ng: [220, 160]}[kind] || [600, 600];
+    o.type = kind === 'ng' ? 'sawtooth' : 'square';
+    o.frequency.setValueAtTime(f[0], t); o.frequency.setValueAtTime(f[1], t + .12);
+    g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + .45);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .5);
+  } catch (e) {}
+}
+
+/* ---------- render ---------- */
+function render() {
+  if (!joined || !st) return;
+  const banner = $('banner'), big = $('bBig'), sub = $('bSub');
+  const host = role === 'host';
+  const hostHere = st.host && plist[st.host];
+  const {all, live, outs} = queue();
+  const w = st.phase === 'open' ? live[0] : null;
+  const amWin = w && w.id === myId;
+  const amOut = !!st.out[myId];
+  const myIdx = live.findIndex(x => x.id === myId);
+
+  if (host) {
+    const can = isHost() && st.phase === 'open' && !!w;
+    $('hOk').disabled = !can; $('hNg').disabled = !can;
+    $('hSkip').disabled = !(isHost() && st.phase === 'open');
+    $('hOpen').disabled = !isHost();
+    $('hOpen').textContent = st.phase === 'open' ? '次の問題へ（ボタン解放）' : (st.round ? '次の問題を出題' : '出題（ボタン解放）');
+  }
+
+  const key = w ? st.round + ':' + w.id : '';
+  if (key && key !== lastWinKey) { winSeenAt = Date.now(); beep('buzz'); banner.classList.remove('pop'); void banner.offsetWidth; banner.classList.add('pop'); }
+  lastWinKey = key;
+
+  if (!st.host) {
+    banner.className = ''; big.textContent = '司会者を待っています'; sub.textContent = '司会者が参加すると始まります';
+  } else if (st.phase === 'idle') {
+    banner.className = ''; big.textContent = host ? '準備OK' : 'まもなく開始';
+    sub.textContent = host ? '参加用リンクを配って、「出題」を押すと全員のボタンが押せるようになります' : (hostHere ? '司会者の出題を待っています' : '司会者が一時的に離れています');
+  } else if (st.phase === 'open' && w) {
+    banner.className = 'win';
+    big.textContent = amWin ? 'あなたの番です！' : w.n + ' さん！';
+    sub.textContent = amWin ? '口頭で回答してください' : (myIdx > 0 ? `あなたは${myIdx + 1}番目です` : (amOut ? 'お手つき（この問題は押せません）' : '回答中…'));
+  } else if (st.phase === 'open') {
+    banner.className = 'open';
+    big.textContent = amOut ? 'お手つき' : (!host && (buzzes[myId] || pressedRound === st.round) ? '押しました' : '早押し受付中！');
+    sub.textContent = outs.length ? '前の回答は不正解。ほかの人はまだ押せます' : (host ? '最初に押した人がここに出ます' : 'わかったらボタンを押す');
+  } else {
+    banner.className = '';
+    big.textContent = st.res === 'ok' && st.win ? st.win + ' さん 正解！' : 'この問題は終了';
+    sub.textContent = host ? '「次の問題を出題」で続けます' : '次の問題を待っています';
+  }
+
+  const b = $('buzz');
+  b.disabled = !canBuzz();
+  b.textContent = amWin ? '回答中' : ((buzzes[myId] || pressedRound === st.round) && st.phase === 'open' ? '押した！' : '押す！');
+
+  $('qbox').textContent = st.q;
+  $('qmeta').textContent = st.round ? `第${st.round}問` + (st.phase === 'open' ? '・受付中' : st.phase === 'done' ? '・終了' : '') : '';
+
+  // order list
+  const rows = [...outs.map(x => ({...x, x: 1})), ...live];
+  $('order').innerHTML = rows.length ? rows.map((o, i) =>
+    `<li class="row${o.x ? ' out' : ''}${!o.x && o === live[0] ? ' first' : ''}"><span class="rk">${i + 1}</span><span class="nm">${esc(o.n)}${o.id === myId ? '<span class="you">あなた</span>' : ''}</span>${o.x ? '<span>×</span>' : ''}</li>`).join('')
+    : '<li class="empty">まだ誰も押していません</li>';
+
+  // scoreboard: players online + anyone with a score
+  const ids = new Set([...Object.keys(plist).filter(id => plist[id] && plist[id].r === 'player'), ...Object.keys(scores)]);
+  const list = [...ids].map(id => ({id, n: clip((plist[id] && plist[id].n) || (scores[id] && scores[id].n) || '？', 16), p: +(scores[id] && scores[id].p) || 0, on: !!plist[id]}))
+    .sort((a, b) => b.p - a.p || a.n.localeCompare(b.n, 'ja'));
+  const nOn = list.filter(x => x.on).length;
+  $('pc').textContent = nOn ? `${nOn}人接続中` : '';
+  const ctl = isHost();
+  $('board').innerHTML = list.length ? list.map((x, i) =>
+    `<li class="row${x.on ? '' : ' gone'}"><span class="rk">${i + 1}</span><span class="nm">${esc(x.n)}${x.id === myId ? '<span class="you">あなた</span>' : ''}${x.on ? '' : ' <small>（退出）</small>'}</span>${ctl ? `<span class="adj"><button data-id="${esc(x.id)}" data-d="-1" aria-label="${esc(x.n)}を1点減らす">−</button><button data-id="${esc(x.id)}" data-d="1" aria-label="${esc(x.n)}に1点足す">＋</button></span>` : ''}<span class="pt">${x.p}</span></li>`).join('')
+    : '<li class="empty">参加者を待っています</li>';
+}
+
+(function tick() {
+  if (lastWinKey) document.querySelector('#tbar i').style.width = Math.max(0, 1 - (Date.now() - winSeenAt) / (ANSWER_SEC * 1000)) * 100 + '%';
+  requestAnimationFrame(tick);
+})();
+}
+</script>
+</body>
+</html>
