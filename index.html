@@ -82,6 +82,33 @@ input[type=text],textarea{width:100%;font-size:18px;padding:12px 14px;border-rad
 #buzz.down{transform:translateY(10px);box-shadow:0 4px 0 var(--redd),0 8px 14px rgba(0,0,0,.25)}
 #buzz:disabled{background:radial-gradient(circle at 35% 30%,#bbb,#8d8d8d 55%,#6b6b6b);box-shadow:0 14px 0 #555;opacity:1}
 #buzzHint{color:var(--mute);font-size:14px;text-align:center}
+#ansBox{display:none;max-width:640px;margin:0 auto 24px;background:var(--card);border:3px solid var(--yel);border-radius:22px;padding:18px}
+#ansBox.show{display:block}
+#ansBox label{font-size:18px}
+#ansForm{display:flex;gap:10px;margin-top:8px}
+#ansForm input{flex:1;font-size:22px}
+#ansForm button{background:var(--red);color:#fff;font-size:18px;flex:none}
+#ansSent{color:var(--mute);font-size:14px;margin-top:8px}
+#banner .ans{display:inline-block;margin-top:10px;background:#fff;color:#241a12;border-radius:14px;padding:6px 16px;font-size:clamp(22px,4vw,34px);font-weight:800;word-break:break-word}
+.a{color:var(--mute);font-weight:500;margin-left:8px}
+.b-end{background:#241a12;color:#ffd23f}
+#award{display:none;position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 20%,#ff6a4f,#e8402a 45%,#9e1f10);color:#fff;overflow:auto;padding:24px 16px 40px;text-align:center}
+#award.show{display:block}
+#award h2{font-size:clamp(34px,7vw,64px);margin:8px 0 4px;text-shadow:0 4px 0 rgba(0,0,0,.2)}
+#award .lead{opacity:.9;margin-bottom:24px}
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:12px;max-width:760px;margin:0 auto}
+.pd{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.pd .who{font-weight:800;font-size:clamp(18px,3.4vw,28px);line-height:1.2;overflow-wrap:anywhere}
+.pd .pts{font-size:15px;opacity:.9}
+.pd .blk{width:100%;border-radius:16px 16px 0 0;display:grid;place-items:center;font-size:clamp(36px,7vw,60px);font-weight:800;color:#241a12;animation:rise .8s ease both}
+.p1 .blk{background:#ffd23f;height:200px}.p2 .blk{background:#e6e6e6;height:140px}.p3 .blk{background:#e0a36a;height:100px}
+.p1{order:2}.p2{order:1}.p3{order:3}
+.pd .medal{font-size:15px;background:rgba(0,0,0,.2);padding:2px 12px;border-radius:99px}
+@keyframes rise{from{transform:scaleY(0);transform-origin:bottom}to{transform:scaleY(1);transform-origin:bottom}}
+#rest{max-width:520px;margin:28px auto 0;background:rgba(0,0,0,.18);border-radius:18px;padding:8px 16px;text-align:left}
+#rest .row{border-color:rgba(255,255,255,.2)}#rest .rk{background:rgba(255,255,255,.25);color:#fff}
+#awBack{margin-top:24px;background:#fff;color:#e8402a;font-size:18px}
+#conf{position:fixed;inset:0;pointer-events:none;z-index:51}
 
 #hostPanel{display:none;margin-bottom:20px}
 .ctrl{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
@@ -138,6 +165,11 @@ ol,ul{list-style:none;margin:0;padding:0}
 <section id="play"><div class="wrap">
   <div id="banner"><div class="big" id="bBig">司会者を待っています</div><div class="sub" id="bSub">司会者が参加すると始まります</div><div id="tbar"><i></i></div></div>
 
+  <div id="ansBox">
+    <label for="ansIn">あなたの番です。答えを入力してください</label>
+    <form id="ansForm" autocomplete="off"><input id="ansIn" type="text" maxlength="60" placeholder="答え"><button type="submit">送信</button></form>
+    <div id="ansSent"></div>
+  </div>
   <div id="buzzArea">
     <button id="buzz" disabled>押す！</button>
     <div id="buzzHint">スペースキーでも押せます</div>
@@ -156,6 +188,7 @@ ol,ul{list-style:none;margin:0;padding:0}
       <button class="b-sub" id="hSkip">スルー／締める</button>
       <button class="b-sub" id="hReset">得点をリセット</button>
       <button class="b-sub" id="hCopy">参加用リンクをコピー</button>
+      <button class="b-end" id="hEnd">終了して表彰へ</button>
     </div>
     <div id="share"></div>
   </div>
@@ -174,6 +207,15 @@ ol,ul{list-style:none;margin:0;padding:0}
   </div>
 </div></section>
 
+<section id="award" aria-live="polite">
+  <h2>表彰式</h2>
+  <div class="lead" id="awLead"></div>
+  <div class="podium" id="podium"></div>
+  <ul id="rest"></ul>
+  <button id="awBack" hidden>クイズに戻る</button>
+</section>
+<canvas id="conf"></canvas>
+
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
@@ -184,12 +226,13 @@ const clip = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').sli
 const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
 const roomOk = s => /^[a-z0-9-]{2,12}$/.test(s);
 
-if (!FIREBASE_CONFIG.databaseURL || typeof firebase === 'undefined') {
+const CFG = typeof FIREBASE_CONFIG !== 'undefined' ? FIREBASE_CONFIG : (typeof firebaseConfig !== 'undefined' ? firebaseConfig : {});
+if (!CFG.databaseURL || typeof firebase === 'undefined') {
   $('setup').style.display = 'grid';
-  if (typeof firebase === 'undefined' && FIREBASE_CONFIG.databaseURL) $('setup').querySelector('p').textContent = 'Firebase の読み込みに失敗しました。ネットワーク接続を確認してください。';
+  if (typeof firebase === 'undefined' && CFG.databaseURL) $('setup').querySelector('p').textContent = 'Firebase の読み込みに失敗しました。ネットワーク接続を確認してください。';
   throw 0;
 }
-firebase.initializeApp(FIREBASE_CONFIG);
+firebase.initializeApp(CFG);
 const db = firebase.database();
 const TS = firebase.database.ServerValue.TIMESTAMP;
 const INC = n => firebase.database.ServerValue.increment(n);
@@ -198,8 +241,9 @@ let myId = store.get('hq-id');
 if (!myId) { myId = 'p' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); store.set('hq-id', myId); }
 
 let role = 'player', myName = '', room = '', R = null, joined = false;
-let st = null, buzzes = {}, scores = {}, plist = {};
-let buzzRef = null, lastWinKey = '', winSeenAt = 0;
+let st = null, buzzes = {}, answers = {}, scores = {}, plist = {};
+let vibKey = '';
+let buzzRef = null, ansRef = null, lastWinKey = '', winSeenAt = 0;
 const ANSWER_SEC = 10;
 
 /* ---------- join screen ---------- */
@@ -282,9 +326,9 @@ function listen() {
     const prevRound = st ? st.round : -1;
     st = {
       round: +v.round || 0,
-      phase: ['idle', 'open', 'done'].includes(v.phase) ? v.phase : 'idle',
+      phase: ['idle', 'open', 'done', 'final'].includes(v.phase) ? v.phase : 'idle',
       q: clip(v.q, 300), out: v.out && typeof v.out === 'object' ? v.out : {},
-      res: v.res === 'ok' ? 'ok' : '', win: v.win ? clip(v.win, 16) : '',
+      res: v.res === 'ok' ? 'ok' : '', win: v.win ? clip(v.win, 16) : '', winA: v.winA ? clip(v.winA, 60) : '',
       host: v.host || '', hostName: clip(v.hostName, 16)
     };
     if (st.round !== prevRound) watchBuzz(st.round);
@@ -301,7 +345,12 @@ function watchBuzz(round) {
   buzzes = {};
   buzzRef = R.child('buzz/' + round);
   buzzRef.on('value', s => { buzzes = s.val() || {}; render(); });
+  if (ansRef) ansRef.off();
+  answers = {};
+  ansRef = R.child('ans/' + round);
+  ansRef.on('value', s => { answers = s.val() || {}; render(); });
 }
+const ansOf = id => (answers[id] && typeof answers[id].a === 'string') ? clip(answers[id].a, 60) : '';
 function order() {
   return Object.entries(buzzes)
     .filter(([, b]) => b && typeof b.t === 'number')
@@ -315,15 +364,15 @@ const isHost = () => role === 'host' && st && st.host === myId;
 $('hOpen').onclick = async () => {
   if (!isHost()) return;
   const old = st.round;
-  await R.child('state').update({round: old + 1, phase: 'open', q: clip($('qin').value.trim(), 300), out: null, res: '', win: null});
-  R.child('buzz/' + old).remove();
+  await R.child('state').update({round: old + 1, phase: 'open', q: clip($('qin').value.trim(), 300), out: null, res: '', win: null, winA: null});
+  R.child('buzz/' + old).remove(); R.child('ans/' + old).remove();
 };
 $('hOk').onclick = () => {
   if (!isHost()) return;
   const w = queue().live[0]; if (!w) return;
   beep('ok');
   R.child('scores/' + w.id).update({n: w.n, p: INC(1)});
-  R.child('state').update({phase: 'done', res: 'ok', win: w.n});
+  R.child('state').update({phase: 'done', res: 'ok', win: w.n, winA: ansOf(w.id) || null});
 };
 $('hNg').onclick = () => {
   if (!isHost()) return;
@@ -332,12 +381,20 @@ $('hNg').onclick = () => {
   R.child('state/out/' + w.id).set(true);
 };
 $('hSkip').onclick = () => { if (isHost()) R.child('state').update({phase: 'done', res: '', win: null}); };
+let endArm = 0;
+$('hEnd').onclick = () => {
+  if (!isHost()) return;
+  if (Date.now() - endArm > 3000) { endArm = Date.now(); $('hEnd').textContent = 'もう一度押すと表彰へ'; setTimeout(() => $('hEnd').textContent = '終了して表彰へ', 3000); return; }
+  endArm = 0; $('hEnd').textContent = '終了して表彰へ';
+  R.child('state').update({phase: 'final', win: null, winA: null});
+};
+$('awBack').onclick = () => { if (isHost()) R.child('state').update({phase: 'idle'}); };
 let resetArm = 0;
 $('hReset').onclick = () => {
   if (!isHost()) return;
   if (Date.now() - resetArm > 3000) { resetArm = Date.now(); $('hReset').textContent = 'もう一度押すとリセット'; setTimeout(() => $('hReset').textContent = '得点をリセット', 3000); return; }
   resetArm = 0; $('hReset').textContent = '得点をリセット'; $('qin').value = '';
-  R.child('scores').remove(); R.child('buzz').remove();
+  R.child('scores').remove(); R.child('buzz').remove(); R.child('ans').remove();
   R.child('state').update({round: 0, phase: 'idle', q: '', out: null, res: '', win: null});
 };
 $('board').addEventListener('click', e => {
@@ -365,6 +422,15 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' && joined && role === 'player' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); buzz(); }
 });
 
+$('ansForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const a = clip($('ansIn').value.trim(), 60);
+  if (!a || !st || st.phase !== 'open') return;
+  const w = queue().live[0]; if (!w || w.id !== myId) return;
+  R.child(`ans/${st.round}/${myId}`).set({n: myName, a, t: TS});
+  $('ansSent').textContent = '送信しました。司会者の判定を待っています（送り直すと上書きされます）';
+});
+
 /* ---------- sound ---------- */
 let ac = null;
 function beep(kind) {
@@ -382,6 +448,7 @@ function beep(kind) {
 /* ---------- render ---------- */
 function render() {
   if (!joined || !st) return;
+  renderAward();
   const banner = $('banner'), big = $('bBig'), sub = $('bSub');
   const host = role === 'host';
   const hostHere = st.host && plist[st.host];
@@ -410,15 +477,17 @@ function render() {
     sub.textContent = host ? '参加用リンクを配って、「出題」を押すと全員のボタンが押せるようになります' : (hostHere ? '司会者の出題を待っています' : '司会者が一時的に離れています');
   } else if (st.phase === 'open' && w) {
     banner.className = 'win';
+    const wa = ansOf(w.id);
     big.textContent = amWin ? 'あなたの番です！' : w.n + ' さん！';
-    sub.textContent = amWin ? '口頭で回答してください' : (myIdx > 0 ? `あなたは${myIdx + 1}番目です` : (amOut ? 'お手つき（この問題は押せません）' : '回答中…'));
+    sub.textContent = wa ? (host ? '答えを見て判定してください' : '司会者が判定中…') : (amWin ? '下の欄に答えを入力して送信' : (myIdx > 0 ? `あなたは${myIdx + 1}番目です` : (amOut ? 'お手つき（この問題は押せません）' : '回答を入力中…')));
+    if (wa) { const sp = document.createElement('div'); sp.className = 'ans'; sp.textContent = wa; sub.appendChild(document.createElement('br')); sub.appendChild(sp); }
   } else if (st.phase === 'open') {
     banner.className = 'open';
     big.textContent = amOut ? 'お手つき' : (!host && (buzzes[myId] || pressedRound === st.round) ? '押しました' : '早押し受付中！');
     sub.textContent = outs.length ? '前の回答は不正解。ほかの人はまだ押せます' : (host ? '最初に押した人がここに出ます' : 'わかったらボタンを押す');
   } else {
     banner.className = '';
-    big.textContent = st.res === 'ok' && st.win ? st.win + ' さん 正解！' : 'この問題は終了';
+    big.textContent = st.res === 'ok' && st.win ? st.win + ' さん 正解！' + (st.winA ? '（' + st.winA + '）' : '') : 'この問題は終了';
     sub.textContent = host ? '「次の問題を出題」で続けます' : '次の問題を待っています';
   }
 
@@ -426,13 +495,19 @@ function render() {
   b.disabled = !canBuzz();
   b.textContent = amWin ? '回答中' : ((buzzes[myId] || pressedRound === st.round) && st.phase === 'open' ? '押した！' : '押す！');
 
+  const box = $('ansBox');
+  if (amWin && !box.classList.contains('show')) { box.classList.add('show'); $('ansIn').value = ''; $('ansSent').textContent = ''; setTimeout(() => $('ansIn').focus(), 50); }
+  if (!amWin && box.classList.contains('show')) box.classList.remove('show');
+  if (amWin && 'vibrate' in navigator && key !== vibKey) { try { navigator.vibrate([200, 80, 200]); } catch (e) {} }
+  vibKey = key;
+
   $('qbox').textContent = st.q;
   $('qmeta').textContent = st.round ? `第${st.round}問` + (st.phase === 'open' ? '・受付中' : st.phase === 'done' ? '・終了' : '') : '';
 
   // order list
   const rows = [...outs.map(x => ({...x, x: 1})), ...live];
   $('order').innerHTML = rows.length ? rows.map((o, i) =>
-    `<li class="row${o.x ? ' out' : ''}${!o.x && o === live[0] ? ' first' : ''}"><span class="rk">${i + 1}</span><span class="nm">${esc(o.n)}${o.id === myId ? '<span class="you">あなた</span>' : ''}</span>${o.x ? '<span>×</span>' : ''}</li>`).join('')
+    `<li class="row${o.x ? ' out' : ''}${!o.x && o === live[0] ? ' first' : ''}"><span class="rk">${i + 1}</span><span class="nm">${esc(o.n)}${o.id === myId ? '<span class="you">あなた</span>' : ''}${ansOf(o.id) ? `<span class="a">「${esc(ansOf(o.id))}」</span>` : ''}</span>${o.x ? '<span>×</span>' : ''}</li>`).join('')
     : '<li class="empty">まだ誰も押していません</li>';
 
   // scoreboard: players online + anyone with a score
@@ -445,6 +520,49 @@ function render() {
   $('board').innerHTML = list.length ? list.map((x, i) =>
     `<li class="row${x.on ? '' : ' gone'}"><span class="rk">${i + 1}</span><span class="nm">${esc(x.n)}${x.id === myId ? '<span class="you">あなた</span>' : ''}${x.on ? '' : ' <small>（退出）</small>'}</span>${ctl ? `<span class="adj"><button data-id="${esc(x.id)}" data-d="-1" aria-label="${esc(x.n)}を1点減らす">−</button><button data-id="${esc(x.id)}" data-d="1" aria-label="${esc(x.n)}に1点足す">＋</button></span>` : ''}<span class="pt">${x.p}</span></li>`).join('')
     : '<li class="empty">参加者を待っています</li>';
+}
+
+function standings() {
+  const ids = new Set([...Object.keys(plist).filter(id => plist[id] && plist[id].r === 'player'), ...Object.keys(scores)]);
+  const list = [...ids].map(id => ({id, n: clip((plist[id] && plist[id].n) || (scores[id] && scores[id].n) || '？', 16), p: +(scores[id] && scores[id].p) || 0}))
+    .sort((a, b) => b.p - a.p || a.n.localeCompare(b.n, 'ja'));
+  let rank = 0, prev = null;
+  list.forEach((x, i) => { if (x.p !== prev) { rank = i + 1; prev = x.p; } x.r = rank; });
+  return list;
+}
+let awardOn = false;
+function renderAward() {
+  const on = st.phase === 'final';
+  $('award').classList.toggle('show', on);
+  if (on && !awardOn) { beep('ok'); setTimeout(() => beep('buzz'), 250); confetti(); }
+  awardOn = on;
+  if (!on) return;
+  const list = standings();
+  $('awLead').textContent = st.round ? `全${st.round}問・おつかれさまでした！` : 'おつかれさまでした！';
+  const top = list.filter(x => x.r <= 3 && x.p > 0);
+  const groups = [1, 2, 3].map(r => top.filter(x => x.r === r)).filter(g => g.length);
+  const label = ['', '優勝', '2位', '3位'];
+  $('podium').innerHTML = groups.length ? groups.map(g => {
+    const r = g[0].r;
+    return `<div class="pd p${r}"><span class="medal">${label[r]}</span><div class="who">${g.map(x => esc(x.n) + (x.id === myId ? '（あなた）' : '')).join('<br>')}</div><div class="pts">${g[0].p}点</div><div class="blk">${r}</div></div>`;
+  }).join('') : '<div class="lead">得点した人はいませんでした</div>';
+  const rest = list.filter(x => !top.includes(x));
+  $('rest').innerHTML = rest.map(x => `<li class="row"><span class="rk">${x.r}</span><span class="nm">${esc(x.n)}${x.id === myId ? '（あなた）' : ''}</span><span class="pt">${x.p}</span></li>`).join('');
+  $('rest').style.display = rest.length ? 'block' : 'none';
+  $('awBack').hidden = !isHost();
+}
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = $('conf'), x = c.getContext && c.getContext('2d'); if (!x) return;
+  c.width = innerWidth; c.height = innerHeight;
+  const cols = ['#ffd23f', '#fff', '#3fb7c1', '#7dff9a', '#ff9ec7'];
+  const ps = Array.from({length: 160}, () => ({x: Math.random() * c.width, y: -20 - Math.random() * c.height * .6, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 3, r: Math.random() * 6, w: 6 + Math.random() * 6, c: cols[Math.random() * cols.length | 0]}));
+  const t0 = performance.now();
+  (function f(t) {
+    x.clearRect(0, 0, c.width, c.height);
+    for (const p of ps) { p.x += p.vx; p.y += p.vy; p.r += .1; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.w / 2, -3, p.w, 6); x.restore(); }
+    if (t - t0 < 4500) requestAnimationFrame(f); else x.clearRect(0, 0, c.width, c.height);
+  })(t0);
 }
 
 (function tick() {
